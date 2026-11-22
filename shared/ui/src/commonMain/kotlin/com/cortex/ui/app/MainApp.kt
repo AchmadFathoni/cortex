@@ -1,7 +1,10 @@
 package com.cortex.ui.app
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,8 +14,11 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -41,11 +47,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cortex.core.Counter
@@ -53,11 +66,15 @@ import com.cortex.core.ElapsedBreakdown
 import com.cortex.core.WIDGET_MAX_ZOOM
 import com.cortex.core.WidgetBackgroundMode
 import com.cortex.core.WidgetCrop
+import com.cortex.core.cropRect
 import com.cortex.core.elapsedBreakdown
 import com.cortex.core.nowMillis
+import com.cortex.core.panBy
+import com.cortex.core.resizeBy
 import com.cortex.ui.CounterAction
 import com.cortex.ui.CounterUiState
 import com.cortex.ui.CounterViewModel
+import kotlin.math.roundToInt
 import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
@@ -66,6 +83,7 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
+import org.jetbrains.compose.resources.decodeToImageBitmap
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
@@ -103,6 +121,8 @@ private fun CounterScreen(
                     nowMillis = state.nowMillis,
                     backgroundMode = state.backgroundMode,
                     backgroundCrop = state.backgroundCrop,
+                    backgroundImage = state.backgroundImage,
+                    backgroundAspect = state.backgroundAspect,
                     onAction = onAction,
                 )
             }
@@ -190,6 +210,8 @@ private fun ActiveCounter(
     nowMillis: Long,
     backgroundMode: WidgetBackgroundMode,
     backgroundCrop: WidgetCrop,
+    backgroundImage: ByteArray?,
+    backgroundAspect: Float,
     onAction: (CounterAction) -> Unit,
 ) {
     val breakdown = elapsedBreakdown(counter.startEpochMillis, nowMillis)
@@ -270,6 +292,8 @@ private fun ActiveCounter(
         WidgetBackgroundDialog(
             backgroundMode = backgroundMode,
             backgroundCrop = backgroundCrop,
+            backgroundImage = backgroundImage,
+            backgroundAspect = backgroundAspect,
             onDismiss = { showWidgetSettings = false },
             onChooseImage = {
                 showWidgetSettings = false
@@ -490,10 +514,163 @@ private fun CropSlider(
     }
 }
 
+private val CROP_HANDLE_SIDES = listOf(-1, 1)
+
+@Composable
+private fun CropPreview(
+    bytes: ByteArray,
+    crop: WidgetCrop,
+    aspect: Float,
+    onCropChange: (WidgetCrop) -> Unit,
+) {
+    val image = remember(bytes) {
+        runCatching { bytes.decodeToImageBitmap() }.getOrNull()
+    } ?: return
+    var draft by remember(crop) { mutableStateOf(crop) }
+    var canvasWidth by remember { mutableStateOf(0) }
+    var canvasHeight by remember { mutableStateOf(0) }
+    val scale = if (canvasWidth == 0 || canvasHeight == 0) {
+        0f
+    } else {
+        minOf(canvasWidth.toFloat() / image.width, canvasHeight.toFloat() / image.height)
+    }
+    val rect = cropRect(image.width, image.height, aspect, draft)
+    val density = LocalDensity.current
+    val left = (canvasWidth - image.width * scale) / 2f + rect.left * scale
+    val top = (canvasHeight - image.height * scale) / 2f + rect.top * scale
+    val selectionWidth = rect.width * scale
+    val selectionHeight = rect.height * scale
+    val slackX = (image.width - rect.width).coerceAtLeast(1) * 0.1f
+    val slackY = (image.height - rect.height).coerceAtLeast(1) * 0.1f
+
+    fun nudge(deltaX: Float, deltaY: Float) {
+        draft = panBy(
+            crop = draft,
+            imageWidth = image.width,
+            imageHeight = image.height,
+            aspect = aspect,
+            deltaX = deltaX,
+            deltaY = deltaY,
+        )
+        onCropChange(draft)
+    }
+
+    fun resize(fraction: Float) {
+        draft = resizeBy(
+            crop = draft,
+            imageWidth = image.width,
+            imageHeight = image.height,
+            aspect = aspect,
+            handleX = 1,
+            handleY = 1,
+            deltaX = rect.width * fraction,
+            deltaY = rect.height * fraction,
+        )
+        onCropChange(draft)
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(180.dp)
+            .semantics {
+                contentDescription = "Widget background crop area"
+                customActions = listOf(
+                    CustomAccessibilityAction("Move left") { nudge(-slackX, 0f); true },
+                    CustomAccessibilityAction("Move right") { nudge(slackX, 0f); true },
+                    CustomAccessibilityAction("Move up") { nudge(0f, -slackY); true },
+                    CustomAccessibilityAction("Move down") { nudge(0f, slackY); true },
+                    CustomAccessibilityAction("Enlarge selection") { resize(0.1f); true },
+                    CustomAccessibilityAction("Shrink selection") { resize(-0.1f); true },
+                )
+            }
+            .onSizeChanged {
+                canvasWidth = it.width
+                canvasHeight = it.height
+            },
+        contentAlignment = Alignment.TopStart,
+    ) {
+        if (scale > 0f) {
+            Image(
+                bitmap = image,
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize(),
+            )
+            Box(
+                modifier = Modifier
+                    .offset { IntOffset(left.roundToInt(), top.roundToInt()) }
+                    .size(
+                        width = with(density) { selectionWidth.toDp() },
+                        height = with(density) { selectionHeight.toDp() },
+                    )
+                    .border(2.dp, CortexAccent)
+                    .pointerInput(image, crop, aspect, scale) {
+                        detectDragGestures(
+                            onDrag = { change, amount ->
+                                change.consume()
+                                draft = panBy(
+                                    crop = draft,
+                                    imageWidth = image.width,
+                                    imageHeight = image.height,
+                                    aspect = aspect,
+                                    deltaX = amount.x / scale,
+                                    deltaY = amount.y / scale,
+                                )
+                            },
+                            onDragEnd = { onCropChange(draft) },
+                            onDragCancel = { draft = crop },
+                        )
+                    },
+            )
+            val handleRadius = with(density) { 12.dp.toPx() }
+            for (handleX in CROP_HANDLE_SIDES) {
+                for (handleY in CROP_HANDLE_SIDES) {
+                    val cornerX = if (handleX > 0) left + selectionWidth else left
+                    val cornerY = if (handleY > 0) top + selectionHeight else top
+                    Box(
+                        modifier = Modifier
+                            .offset {
+                                IntOffset(
+                                    (cornerX - handleRadius).roundToInt(),
+                                    (cornerY - handleRadius).roundToInt(),
+                                )
+                            }
+                            .size(24.dp)
+                            .clip(CircleShape)
+                            .background(CortexAccent)
+                            .pointerInput(image, crop, aspect, scale, handleX, handleY) {
+                                detectDragGestures(
+                                    onDrag = { change, amount ->
+                                        change.consume()
+                                        draft = resizeBy(
+                                            crop = draft,
+                                            imageWidth = image.width,
+                                            imageHeight = image.height,
+                                            aspect = aspect,
+                                            handleX = handleX,
+                                            handleY = handleY,
+                                            deltaX = amount.x / scale,
+                                            deltaY = amount.y / scale,
+                                        )
+                                    },
+                                    onDragEnd = { onCropChange(draft) },
+                                    onDragCancel = { draft = crop },
+                                )
+                            },
+                    )
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun WidgetBackgroundDialog(
     backgroundMode: WidgetBackgroundMode,
     backgroundCrop: WidgetCrop,
+    backgroundImage: ByteArray?,
+    backgroundAspect: Float,
     onDismiss: () -> Unit,
     onChooseImage: () -> Unit,
     onClear: () -> Unit,
@@ -539,18 +716,19 @@ private fun WidgetBackgroundDialog(
                     )
                 }
                 if (backgroundMode == WidgetBackgroundMode.CENTER_CROP) {
-                    CropSlider(
-                        label = "Horizontal position",
-                        value = backgroundCrop.panX,
-                        range = 0f..1f,
-                        onChange = { onCropChange(backgroundCrop.copy(panX = it)) },
-                    )
-                    CropSlider(
-                        label = "Vertical position",
-                        value = backgroundCrop.panY,
-                        range = 0f..1f,
-                        onChange = { onCropChange(backgroundCrop.copy(panY = it)) },
-                    )
+                    if (backgroundImage != null) {
+                        CropPreview(
+                            bytes = backgroundImage,
+                            crop = backgroundCrop,
+                            aspect = backgroundAspect,
+                            onCropChange = onCropChange,
+                        )
+                        Text(
+                            text = "Drag the area to move it, corners to resize.",
+                            color = CortexMuted,
+                            fontSize = 12.sp,
+                        )
+                    }
                     CropSlider(
                         label = "Zoom",
                         value = backgroundCrop.zoom,

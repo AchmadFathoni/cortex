@@ -11,6 +11,7 @@ import android.view.View
 import android.widget.RemoteViews
 import com.cortex.R
 import com.cortex.app.MainActivity
+import com.cortex.core.DEFAULT_WIDGET_ASPECT
 import com.cortex.core.WidgetBackgroundMode
 import com.cortex.core.WidgetCrop
 import com.cortex.core.elapsedBreakdown
@@ -80,7 +81,10 @@ class CounterWidgetProvider : AppWidgetProvider() {
                 val aspect = if (widgetWidth > 0 && widgetHeight > 0) {
                     widgetWidth.toFloat() / widgetHeight
                 } else {
-                    4f
+                    DEFAULT_WIDGET_ASPECT
+                }
+                if (WidgetBackgroundSettings.aspect(context) != aspect) {
+                    WidgetBackgroundSettings.setAspect(context, aspect)
                 }
                 manager.updateAppWidget(
                     appWidgetId,

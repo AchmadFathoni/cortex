@@ -27,6 +27,11 @@ class MainActivity : ComponentActivity(), KoinComponent {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        backgroundController.refreshWidgetAspect()
+    }
+
     override fun onDestroy() {
         backgroundController.picker = null
         super.onDestroy()

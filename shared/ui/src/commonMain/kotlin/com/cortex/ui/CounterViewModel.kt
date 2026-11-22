@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.cortex.core.Counter
 import com.cortex.core.CounterRepo
+import com.cortex.core.DEFAULT_WIDGET_ASPECT
 import com.cortex.core.WidgetBackgroundController
 import com.cortex.core.WidgetBackgroundMode
 import com.cortex.core.WidgetCrop
@@ -57,6 +58,10 @@ class CounterViewModel(
             backgroundMode = backgroundMode,
             backgroundCrop = backgroundCrop,
         )
+    }.combine(backgroundController.image) { uiState, backgroundImage ->
+        uiState.copy(backgroundImage = backgroundImage)
+    }.combine(backgroundController.aspect) { uiState, aspect ->
+        uiState.copy(backgroundAspect = aspect)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -106,6 +111,8 @@ data class CounterUiState(
     val isLoading: Boolean = true,
     val backgroundMode: WidgetBackgroundMode = WidgetBackgroundMode.FIT_CENTER,
     val backgroundCrop: WidgetCrop = WidgetCrop(),
+    val backgroundImage: ByteArray? = null,
+    val backgroundAspect: Float = DEFAULT_WIDGET_ASPECT,
 )
 
 sealed interface CounterAction {
