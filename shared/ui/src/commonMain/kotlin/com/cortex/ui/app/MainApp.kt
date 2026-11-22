@@ -8,6 +8,7 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -66,6 +67,7 @@ import com.cortex.core.ElapsedBreakdown
 import com.cortex.core.WIDGET_MAX_ZOOM
 import com.cortex.core.WidgetBackgroundMode
 import com.cortex.core.WidgetCrop
+import com.cortex.core.WidgetTextPosition
 import com.cortex.core.cropRect
 import com.cortex.core.elapsedBreakdown
 import com.cortex.core.nowMillis
@@ -123,6 +125,7 @@ private fun CounterScreen(
                     backgroundCrop = state.backgroundCrop,
                     backgroundImage = state.backgroundImage,
                     backgroundAspect = state.backgroundAspect,
+                    textPosition = state.textPosition,
                     onAction = onAction,
                 )
             }
@@ -212,6 +215,7 @@ private fun ActiveCounter(
     backgroundCrop: WidgetCrop,
     backgroundImage: ByteArray?,
     backgroundAspect: Float,
+    textPosition: WidgetTextPosition,
     onAction: (CounterAction) -> Unit,
 ) {
     val breakdown = elapsedBreakdown(counter.startEpochMillis, nowMillis)
@@ -294,6 +298,7 @@ private fun ActiveCounter(
             backgroundCrop = backgroundCrop,
             backgroundImage = backgroundImage,
             backgroundAspect = backgroundAspect,
+            textPosition = textPosition,
             onDismiss = { showWidgetSettings = false },
             onChooseImage = {
                 showWidgetSettings = false
@@ -305,6 +310,7 @@ private fun ActiveCounter(
             },
             onModeChange = { onAction(CounterAction.SetBackgroundMode(it)) },
             onCropChange = { onAction(CounterAction.SetBackgroundCrop(it)) },
+            onTextPositionChange = { onAction(CounterAction.SetTextPosition(it)) },
         )
     }
 }
@@ -476,11 +482,13 @@ private fun BackgroundModeButton(
     label: String,
     selected: Boolean,
     modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
     onClick: () -> Unit,
 ) {
     OutlinedButton(
         onClick = onClick,
         modifier = modifier,
+        contentPadding = contentPadding,
         border = BorderStroke(
             1.dp,
             if (selected) CortexAccent else MaterialTheme.colorScheme.outline,
@@ -489,7 +497,7 @@ private fun BackgroundModeButton(
             contentColor = if (selected) CortexAccent else CortexMuted,
         ),
     ) {
-        Text(label)
+        Text(label, maxLines = 1)
     }
 }
 
@@ -671,15 +679,17 @@ private fun WidgetBackgroundDialog(
     backgroundCrop: WidgetCrop,
     backgroundImage: ByteArray?,
     backgroundAspect: Float,
+    textPosition: WidgetTextPosition,
     onDismiss: () -> Unit,
     onChooseImage: () -> Unit,
     onClear: () -> Unit,
     onModeChange: (WidgetBackgroundMode) -> Unit,
     onCropChange: (WidgetCrop) -> Unit,
+    onTextPositionChange: (WidgetTextPosition) -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Widget background") },
+        title = { Text("Widget settings") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -735,6 +745,26 @@ private fun WidgetBackgroundDialog(
                         range = 1f..WIDGET_MAX_ZOOM,
                         onChange = { onCropChange(backgroundCrop.copy(zoom = it)) },
                     )
+                }
+                Text(
+                    text = "Text position",
+                    color = CortexMuted,
+                    fontSize = 12.sp,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (position in WidgetTextPosition.entries) {
+                        BackgroundModeButton(
+                            label = when (position) {
+                                WidgetTextPosition.TOP -> "Top"
+                                WidgetTextPosition.MIDDLE -> "Middle"
+                                WidgetTextPosition.BOTTOM -> "Bottom"
+                            },
+                            selected = textPosition == position,
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                            onClick = { onTextPositionChange(position) },
+                        )
+                    }
                 }
             }
         },

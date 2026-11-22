@@ -4,6 +4,7 @@ import android.content.Context
 import com.cortex.core.DEFAULT_WIDGET_ASPECT
 import com.cortex.core.WidgetBackgroundMode
 import com.cortex.core.WidgetCrop
+import com.cortex.core.WidgetTextPosition
 
 object WidgetBackgroundSettings {
     private const val PREFS = "cortex_widget"
@@ -12,6 +13,7 @@ object WidgetBackgroundSettings {
     private const val KEY_PAN_Y = "background_pan_y"
     private const val KEY_ZOOM = "background_zoom"
     private const val KEY_ASPECT = "background_aspect"
+    private const val KEY_TEXT_POSITION = "text_position"
 
     fun mode(context: Context): WidgetBackgroundMode {
         val stored = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -54,6 +56,20 @@ object WidgetBackgroundSettings {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
             .putFloat(KEY_ASPECT, aspect)
+            .apply()
+    }
+
+    fun textPosition(context: Context): WidgetTextPosition {
+        val stored = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(KEY_TEXT_POSITION, null)
+        return WidgetTextPosition.entries.firstOrNull { it.name == stored }
+            ?: WidgetTextPosition.MIDDLE
+    }
+
+    fun setTextPosition(context: Context, position: WidgetTextPosition) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_TEXT_POSITION, position.name)
             .apply()
     }
 }

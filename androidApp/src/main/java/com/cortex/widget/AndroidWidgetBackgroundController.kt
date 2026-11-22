@@ -6,6 +6,7 @@ import android.net.Uri
 import com.cortex.core.WidgetBackgroundController
 import com.cortex.core.WidgetBackgroundMode
 import com.cortex.core.WidgetCrop
+import com.cortex.core.WidgetTextPosition
 import com.cortex.core.WidgetUpdater
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.CoroutineScope
@@ -23,11 +24,13 @@ class AndroidWidgetBackgroundController(
     private val _crop = MutableStateFlow(WidgetBackgroundSettings.crop(context))
     private val _image = MutableStateFlow<ByteArray?>(null)
     private val _aspect = MutableStateFlow(WidgetBackgroundSettings.aspect(context))
+    private val _textPosition = MutableStateFlow(WidgetBackgroundSettings.textPosition(context))
 
     override val mode: StateFlow<WidgetBackgroundMode> = _mode
     override val crop: StateFlow<WidgetCrop> = _crop
     override val image: StateFlow<ByteArray?> = _image
     override val aspect: StateFlow<Float> = _aspect
+    override val textPosition: StateFlow<WidgetTextPosition> = _textPosition
 
     init {
         loadImagePreview()
@@ -59,6 +62,12 @@ class AndroidWidgetBackgroundController(
     override fun setBackgroundCrop(crop: WidgetCrop) {
         WidgetBackgroundSettings.setCrop(context, crop)
         _crop.value = crop
+        widgetUpdater.notifyDataChanged()
+    }
+
+    override fun setTextPosition(position: WidgetTextPosition) {
+        WidgetBackgroundSettings.setTextPosition(context, position)
+        _textPosition.value = position
         widgetUpdater.notifyDataChanged()
     }
 

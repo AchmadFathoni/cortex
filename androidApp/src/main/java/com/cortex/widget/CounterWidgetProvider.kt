@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.util.TypedValue
+import android.view.Gravity
 import android.view.View
 import android.widget.RemoteViews
 import com.cortex.R
@@ -14,6 +15,7 @@ import com.cortex.app.MainActivity
 import com.cortex.core.DEFAULT_WIDGET_ASPECT
 import com.cortex.core.WidgetBackgroundMode
 import com.cortex.core.WidgetCrop
+import com.cortex.core.WidgetTextPosition
 import com.cortex.core.elapsedBreakdown
 import com.cortex.core.elapsedClockZoneId
 import com.cortex.core.nowMillis
@@ -66,6 +68,7 @@ class CounterWidgetProvider : AppWidgetProvider() {
             val background = WidgetBackgroundStore.load(context)
             val mode = WidgetBackgroundSettings.mode(context)
             val crop = WidgetBackgroundSettings.crop(context)
+            val textPosition = WidgetBackgroundSettings.textPosition(context)
             val now = nowMillis()
             for (appWidgetId in appWidgetIds) {
                 val options = manager.getAppWidgetOptions(appWidgetId)
@@ -95,6 +98,7 @@ class CounterWidgetProvider : AppWidgetProvider() {
                         background = background,
                         backgroundMode = mode,
                         backgroundCrop = crop,
+                        textPosition = textPosition,
                         aspect = aspect,
                         fillHeightDp = fillHeightDp,
                         nowMillis = now,
@@ -113,11 +117,21 @@ class CounterWidgetProvider : AppWidgetProvider() {
             background: WidgetBackground?,
             backgroundMode: WidgetBackgroundMode,
             backgroundCrop: WidgetCrop,
+            textPosition: WidgetTextPosition,
             aspect: Float,
             fillHeightDp: Float,
             nowMillis: Long,
         ): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget_counter)
+            views.setInt(
+                R.id.widget_text_block,
+                "setGravity",
+                when (textPosition) {
+                    WidgetTextPosition.TOP -> Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                    WidgetTextPosition.MIDDLE -> Gravity.CENTER
+                    WidgetTextPosition.BOTTOM -> Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+                },
+            )
 
             val openIntent = Intent(context, MainActivity::class.java)
             val openPendingIntent = PendingIntent.getActivity(

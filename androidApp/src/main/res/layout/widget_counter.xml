@@ -50,6 +50,7 @@
         android:focusable="false" />
 
     <LinearLayout
+        android:id="@+id/widget_text_block"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:gravity="center"

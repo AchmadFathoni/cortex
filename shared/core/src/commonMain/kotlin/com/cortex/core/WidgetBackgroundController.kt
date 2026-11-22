@@ -12,8 +12,11 @@ interface WidgetBackgroundController {
     /** Width/height ratio of the widget on the launcher, for previewing the crop. */
     val aspect: StateFlow<Float>
 
+    val textPosition: StateFlow<WidgetTextPosition>
+
     fun chooseBackground()
     fun clearBackground()
     fun setBackgroundMode(mode: WidgetBackgroundMode)
     fun setBackgroundCrop(crop: WidgetCrop)
+    fun setTextPosition(position: WidgetTextPosition)
 }

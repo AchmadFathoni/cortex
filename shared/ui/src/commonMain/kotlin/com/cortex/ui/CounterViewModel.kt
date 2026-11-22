@@ -8,6 +8,7 @@ import com.cortex.core.DEFAULT_WIDGET_ASPECT
 import com.cortex.core.WidgetBackgroundController
 import com.cortex.core.WidgetBackgroundMode
 import com.cortex.core.WidgetCrop
+import com.cortex.core.WidgetTextPosition
 import com.cortex.core.nowMillis
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -62,6 +63,8 @@ class CounterViewModel(
         uiState.copy(backgroundImage = backgroundImage)
     }.combine(backgroundController.aspect) { uiState, aspect ->
         uiState.copy(backgroundAspect = aspect)
+    }.combine(backgroundController.textPosition) { uiState, position ->
+        uiState.copy(textPosition = position)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -101,6 +104,7 @@ class CounterViewModel(
             CounterAction.ClearBackground -> backgroundController.clearBackground()
             is CounterAction.SetBackgroundMode -> backgroundController.setBackgroundMode(action.mode)
             is CounterAction.SetBackgroundCrop -> backgroundController.setBackgroundCrop(action.crop)
+            is CounterAction.SetTextPosition -> backgroundController.setTextPosition(action.position)
         }
     }
 }
@@ -113,6 +117,7 @@ data class CounterUiState(
     val backgroundCrop: WidgetCrop = WidgetCrop(),
     val backgroundImage: ByteArray? = null,
     val backgroundAspect: Float = DEFAULT_WIDGET_ASPECT,
+    val textPosition: WidgetTextPosition = WidgetTextPosition.MIDDLE,
 )
 
 sealed interface CounterAction {
@@ -123,4 +128,5 @@ sealed interface CounterAction {
     data object ClearBackground : CounterAction
     data class SetBackgroundMode(val mode: WidgetBackgroundMode) : CounterAction
     data class SetBackgroundCrop(val crop: WidgetCrop) : CounterAction
+    data class SetTextPosition(val position: WidgetTextPosition) : CounterAction
 }
