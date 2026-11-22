@@ -2,10 +2,14 @@ package com.cortex.widget
 
 import android.content.Context
 import com.cortex.core.WidgetBackgroundMode
+import com.cortex.core.WidgetCrop
 
 object WidgetBackgroundSettings {
     private const val PREFS = "cortex_widget"
     private const val KEY_MODE = "background_mode"
+    private const val KEY_PAN_X = "background_pan_x"
+    private const val KEY_PAN_Y = "background_pan_y"
+    private const val KEY_ZOOM = "background_zoom"
 
     fun mode(context: Context): WidgetBackgroundMode {
         val stored = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -18,6 +22,25 @@ object WidgetBackgroundSettings {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
             .putString(KEY_MODE, mode.name)
+            .apply()
+    }
+
+    fun crop(context: Context): WidgetCrop {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val default = WidgetCrop()
+        return WidgetCrop(
+            panX = prefs.getFloat(KEY_PAN_X, default.panX),
+            panY = prefs.getFloat(KEY_PAN_Y, default.panY),
+            zoom = prefs.getFloat(KEY_ZOOM, default.zoom),
+        )
+    }
+
+    fun setCrop(context: Context, crop: WidgetCrop) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putFloat(KEY_PAN_X, crop.panX)
+            .putFloat(KEY_PAN_Y, crop.panY)
+            .putFloat(KEY_ZOOM, crop.zoom)
             .apply()
     }
 }

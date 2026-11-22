@@ -12,6 +12,7 @@ import android.widget.RemoteViews
 import com.cortex.R
 import com.cortex.app.MainActivity
 import com.cortex.core.WidgetBackgroundMode
+import com.cortex.core.WidgetCrop
 import com.cortex.core.elapsedBreakdown
 import com.cortex.core.elapsedClockZoneId
 import com.cortex.core.nowMillis
@@ -63,6 +64,7 @@ class CounterWidgetProvider : AppWidgetProvider() {
             val counter = getDatabase(context).counterDao().getCounter()
             val background = WidgetBackgroundStore.load(context)
             val mode = WidgetBackgroundSettings.mode(context)
+            val crop = WidgetBackgroundSettings.crop(context)
             val now = nowMillis()
             for (appWidgetId in appWidgetIds) {
                 val options = manager.getAppWidgetOptions(appWidgetId)
@@ -70,7 +72,16 @@ class CounterWidgetProvider : AppWidgetProvider() {
                     .getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
                     .takeIf { it > 0 }
                     ?: options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
+                val widgetWidth = options
+                    .getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
+                    .takeIf { it > 0 }
+                    ?: options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH)
                 val fillHeightDp = if (widgetHeight > 0) widgetHeight / 2f + 12f else 80f
+                val aspect = if (widgetWidth > 0 && widgetHeight > 0) {
+                    widgetWidth.toFloat() / widgetHeight
+                } else {
+                    4f
+                }
                 manager.updateAppWidget(
                     appWidgetId,
                     buildViews(
@@ -79,6 +90,8 @@ class CounterWidgetProvider : AppWidgetProvider() {
                         counter = counter,
                         background = background,
                         backgroundMode = mode,
+                        backgroundCrop = crop,
+                        aspect = aspect,
                         fillHeightDp = fillHeightDp,
                         nowMillis = now,
                     ),
@@ -95,6 +108,8 @@ class CounterWidgetProvider : AppWidgetProvider() {
             counter: CounterEntity?,
             background: WidgetBackground?,
             backgroundMode: WidgetBackgroundMode,
+            backgroundCrop: WidgetCrop,
+            aspect: Float,
             fillHeightDp: Float,
             nowMillis: Long,
         ): RemoteViews {
@@ -143,7 +158,7 @@ class CounterWidgetProvider : AppWidgetProvider() {
                 } else {
                     views.setImageViewBitmap(
                         R.id.widget_background_image_crop,
-                        background.bitmap,
+                        WidgetBackgroundStore.crop(background.bitmap, aspect, backgroundCrop),
                     )
                     views.setViewVisibility(R.id.widget_top_fill, View.GONE)
                     views.setViewVisibility(R.id.widget_bottom_fill, View.GONE)

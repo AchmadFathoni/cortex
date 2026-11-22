@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import com.cortex.core.WidgetBackgroundController
 import com.cortex.core.WidgetBackgroundMode
+import com.cortex.core.WidgetCrop
 import com.cortex.core.WidgetUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -17,8 +18,10 @@ class AndroidWidgetBackgroundController(
 ) : WidgetBackgroundController {
     var picker: (() -> Unit)? = null
     private val _mode = MutableStateFlow(WidgetBackgroundSettings.mode(context))
+    private val _crop = MutableStateFlow(WidgetBackgroundSettings.crop(context))
 
     override val mode: StateFlow<WidgetBackgroundMode> = _mode
+    override val crop: StateFlow<WidgetCrop> = _crop
 
     override fun chooseBackground() {
         picker?.invoke()
@@ -34,6 +37,12 @@ class AndroidWidgetBackgroundController(
     override fun setBackgroundMode(mode: WidgetBackgroundMode) {
         WidgetBackgroundSettings.setMode(context, mode)
         _mode.value = mode
+        widgetUpdater.notifyDataChanged()
+    }
+
+    override fun setBackgroundCrop(crop: WidgetCrop) {
+        WidgetBackgroundSettings.setCrop(context, crop)
+        _crop.value = crop
         widgetUpdater.notifyDataChanged()
     }
 

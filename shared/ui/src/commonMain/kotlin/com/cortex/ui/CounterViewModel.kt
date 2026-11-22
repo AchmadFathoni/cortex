@@ -6,6 +6,7 @@ import com.cortex.core.Counter
 import com.cortex.core.CounterRepo
 import com.cortex.core.WidgetBackgroundController
 import com.cortex.core.WidgetBackgroundMode
+import com.cortex.core.WidgetCrop
 import com.cortex.core.nowMillis
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -47,12 +48,14 @@ class CounterViewModel(
         loading,
         clockFlow,
         backgroundController.mode,
-    ) { current, isLoading, now, backgroundMode ->
+        backgroundController.crop,
+    ) { current, isLoading, now, backgroundMode, backgroundCrop ->
         CounterUiState(
             counter = current,
             nowMillis = now,
             isLoading = isLoading,
             backgroundMode = backgroundMode,
+            backgroundCrop = backgroundCrop,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -92,6 +95,7 @@ class CounterViewModel(
             CounterAction.ChooseBackground -> backgroundController.chooseBackground()
             CounterAction.ClearBackground -> backgroundController.clearBackground()
             is CounterAction.SetBackgroundMode -> backgroundController.setBackgroundMode(action.mode)
+            is CounterAction.SetBackgroundCrop -> backgroundController.setBackgroundCrop(action.crop)
         }
     }
 }
@@ -101,6 +105,7 @@ data class CounterUiState(
     val nowMillis: Long = 0,
     val isLoading: Boolean = true,
     val backgroundMode: WidgetBackgroundMode = WidgetBackgroundMode.FIT_CENTER,
+    val backgroundCrop: WidgetCrop = WidgetCrop(),
 )
 
 sealed interface CounterAction {
@@ -110,4 +115,5 @@ sealed interface CounterAction {
     data object ChooseBackground : CounterAction
     data object ClearBackground : CounterAction
     data class SetBackgroundMode(val mode: WidgetBackgroundMode) : CounterAction
+    data class SetBackgroundCrop(val crop: WidgetCrop) : CounterAction
 }

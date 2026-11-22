@@ -23,6 +23,7 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -49,7 +50,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cortex.core.Counter
 import com.cortex.core.ElapsedBreakdown
+import com.cortex.core.WIDGET_MAX_ZOOM
 import com.cortex.core.WidgetBackgroundMode
+import com.cortex.core.WidgetCrop
 import com.cortex.core.elapsedBreakdown
 import com.cortex.core.nowMillis
 import com.cortex.ui.CounterAction
@@ -99,6 +102,7 @@ private fun CounterScreen(
                     counter = counter,
                     nowMillis = state.nowMillis,
                     backgroundMode = state.backgroundMode,
+                    backgroundCrop = state.backgroundCrop,
                     onAction = onAction,
                 )
             }
@@ -185,6 +189,7 @@ private fun ActiveCounter(
     counter: Counter,
     nowMillis: Long,
     backgroundMode: WidgetBackgroundMode,
+    backgroundCrop: WidgetCrop,
     onAction: (CounterAction) -> Unit,
 ) {
     val breakdown = elapsedBreakdown(counter.startEpochMillis, nowMillis)
@@ -264,6 +269,7 @@ private fun ActiveCounter(
     if (showWidgetSettings) {
         WidgetBackgroundDialog(
             backgroundMode = backgroundMode,
+            backgroundCrop = backgroundCrop,
             onDismiss = { showWidgetSettings = false },
             onChooseImage = {
                 showWidgetSettings = false
@@ -274,6 +280,7 @@ private fun ActiveCounter(
                 onAction(CounterAction.ClearBackground)
             },
             onModeChange = { onAction(CounterAction.SetBackgroundMode(it)) },
+            onCropChange = { onAction(CounterAction.SetBackgroundCrop(it)) },
         )
     }
 }
@@ -463,12 +470,35 @@ private fun BackgroundModeButton(
 }
 
 @Composable
+private fun CropSlider(
+    label: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    onChange: (Float) -> Unit,
+) {
+    Column {
+        Text(
+            text = label,
+            color = CortexMuted,
+            fontSize = 12.sp,
+        )
+        Slider(
+            value = value,
+            onValueChange = onChange,
+            valueRange = range,
+        )
+    }
+}
+
+@Composable
 private fun WidgetBackgroundDialog(
     backgroundMode: WidgetBackgroundMode,
+    backgroundCrop: WidgetCrop,
     onDismiss: () -> Unit,
     onChooseImage: () -> Unit,
     onClear: () -> Unit,
     onModeChange: (WidgetBackgroundMode) -> Unit,
+    onCropChange: (WidgetCrop) -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -506,6 +536,26 @@ private fun WidgetBackgroundDialog(
                         selected = backgroundMode == WidgetBackgroundMode.CENTER_CROP,
                         modifier = Modifier.weight(1f),
                         onClick = { onModeChange(WidgetBackgroundMode.CENTER_CROP) },
+                    )
+                }
+                if (backgroundMode == WidgetBackgroundMode.CENTER_CROP) {
+                    CropSlider(
+                        label = "Horizontal position",
+                        value = backgroundCrop.panX,
+                        range = 0f..1f,
+                        onChange = { onCropChange(backgroundCrop.copy(panX = it)) },
+                    )
+                    CropSlider(
+                        label = "Vertical position",
+                        value = backgroundCrop.panY,
+                        range = 0f..1f,
+                        onChange = { onCropChange(backgroundCrop.copy(panY = it)) },
+                    )
+                    CropSlider(
+                        label = "Zoom",
+                        value = backgroundCrop.zoom,
+                        range = 1f..WIDGET_MAX_ZOOM,
+                        onChange = { onCropChange(backgroundCrop.copy(zoom = it)) },
                     )
                 }
             }

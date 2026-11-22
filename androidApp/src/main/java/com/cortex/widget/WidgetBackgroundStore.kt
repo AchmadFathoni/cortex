@@ -4,6 +4,8 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.net.Uri
+import com.cortex.core.WidgetCrop
+import com.cortex.core.cropRect
 import java.io.File
 
 data class WidgetBackground(
@@ -61,6 +63,11 @@ object WidgetBackgroundStore {
                 bottomColor = edgeDominantColor(bitmap, fromTop = false),
             )
         }.getOrNull()
+    }
+
+    fun crop(bitmap: Bitmap, aspect: Float, crop: WidgetCrop): Bitmap {
+        val rect = cropRect(bitmap.width, bitmap.height, aspect, crop)
+        return Bitmap.createBitmap(bitmap, rect.left, rect.top, rect.width, rect.height)
     }
 
     private fun edgeDominantColor(bitmap: Bitmap, fromTop: Boolean): Int {
