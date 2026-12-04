@@ -31,6 +31,13 @@ class SharedCounterRepo(
         widgetUpdater.notifyDataChanged()
     }
 
+    override suspend fun updateTarget(targetDays: Long?) {
+        val current = storage.getCounter() ?: return
+        val valid = targetDays == null || targetDays > 0
+        if (!valid) return
+        storage.saveCounter(current.copy(targetDays = targetDays))
+    }
+
     override suspend fun reset(startEpochMillis: Long) {
         val current = storage.getCounter() ?: return
         storage.saveCounter(current.copy(startEpochMillis = startEpochMillis.coerceAtMost(clock())))

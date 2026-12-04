@@ -21,9 +21,11 @@ class RoomCounterStorage(private val dao: CounterDao) : CounterStorage {
 private fun CounterEntity.toDomain() = Counter(
     title = title,
     startEpochMillis = startEpochMillis,
+    targetDays = targetDays,
 )
 
 private fun Counter.toEntity() = CounterEntity(
     title = title,
     startEpochMillis = startEpochMillis,
+    targetDays = targetDays,
 )

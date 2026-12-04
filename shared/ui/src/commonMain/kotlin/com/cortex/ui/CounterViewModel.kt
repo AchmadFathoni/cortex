@@ -96,6 +96,10 @@ class CounterViewModel(
                 }
             }
 
+            is CounterAction.SetTarget -> viewModelScope.launch {
+                repo.updateTarget(action.targetDays)
+            }
+
             is CounterAction.Reset -> viewModelScope.launch {
                 repo.reset(action.startEpochMillis)
             }
@@ -123,6 +127,7 @@ data class CounterUiState(
 sealed interface CounterAction {
     data class Start(val title: String, val startEpochMillis: Long) : CounterAction
     data class UpdateTitle(val title: String) : CounterAction
+    data class SetTarget(val targetDays: Long?) : CounterAction
     data class Reset(val startEpochMillis: Long) : CounterAction
     data object ChooseBackground : CounterAction
     data object ClearBackground : CounterAction

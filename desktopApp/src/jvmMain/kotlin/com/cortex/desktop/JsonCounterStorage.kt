@@ -14,6 +14,7 @@ import kotlinx.serialization.json.Json
 private data class StoredCounter(
     val title: String,
     val startEpochMillis: Long,
+    val targetDays: Long? = null,
 )
 
 class JsonCounterStorage : CounterStorage {
@@ -36,6 +37,7 @@ class JsonCounterStorage : CounterStorage {
                 StoredCounter(
                     title = counter.title,
                     startEpochMillis = counter.startEpochMillis,
+                    targetDays = counter.targetDays,
                 ),
             ),
         )
@@ -45,7 +47,7 @@ class JsonCounterStorage : CounterStorage {
         if (!file.exists()) return null
         return runCatching {
             val stored = json.decodeFromString<StoredCounter>(file.readText())
-            Counter(stored.title, stored.startEpochMillis)
+            Counter(stored.title, stored.startEpochMillis, stored.targetDays)
         }.getOrNull()
     }
 }

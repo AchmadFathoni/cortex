@@ -83,4 +83,19 @@ class SharedCounterRepoTest {
         repo.updateTitle("  New name ")
         assertEquals(Counter("New name", 1_000L), storage.state.value)
     }
+
+    @Test
+    fun updateTargetSetsClearsAndIgnoresInvalid() = runTest {
+        val storage = FakeStorage(Counter("Sober", 1_000L))
+        val repo = SharedCounterRepo(storage, FakeWidgetUpdater(), clock = { 2_000L })
+
+        repo.updateTarget(100L)
+        assertEquals(Counter("Sober", 1_000L, 100L), storage.state.value)
+
+        repo.updateTarget(0L)
+        assertEquals(Counter("Sober", 1_000L, 100L), storage.state.value)
+
+        repo.updateTarget(null)
+        assertEquals(Counter("Sober", 1_000L), storage.state.value)
+    }
 }

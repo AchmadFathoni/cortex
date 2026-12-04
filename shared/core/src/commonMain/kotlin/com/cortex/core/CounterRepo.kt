@@ -7,5 +7,6 @@ interface CounterRepo {
     suspend fun getCounter(): Counter?
     suspend fun startCounter(title: String, startEpochMillis: Long): Counter
     suspend fun updateTitle(title: String)
+    suspend fun updateTarget(targetDays: Long?)
     suspend fun reset(startEpochMillis: Long)
 }

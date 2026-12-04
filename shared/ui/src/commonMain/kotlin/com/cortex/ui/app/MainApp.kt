@@ -1,13 +1,23 @@
 package com.cortex.ui.app
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,6 +31,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -48,6 +59,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -58,6 +71,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -225,49 +239,64 @@ private fun ActiveCounter(
     var showEdit by rememberSaveable { mutableStateOf(false) }
     var showChangeStart by rememberSaveable { mutableStateOf(false) }
     var showWidgetSettings by rememberSaveable { mutableStateOf(false) }
+    var showTarget by rememberSaveable { mutableStateOf(false) }
 
     Column(
-        modifier = Modifier.fillMaxWidth().widthIn(max = 520.dp),
+        modifier = Modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(
-            text = "RECOVERY COUNTER",
-            color = CortexAccent,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 4.sp,
-        )
-        Spacer(Modifier.height(10.dp))
-        Text(
-            text = counter.title,
-            color = CortexText,
-            fontSize = 30.sp,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = "Started $startedAt",
-            color = CortexMuted,
-            fontSize = 13.sp,
-        )
-        Spacer(Modifier.height(34.dp))
-        CounterDigits(breakdown)
-        Spacer(Modifier.height(22.dp))
-        SecondProgress(breakdown)
-        Spacer(Modifier.height(36.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            TextButton(onClick = { showEdit = true }) {
-                Text("Edit title")
-            }
-            TextButton(onClick = { showChangeStart = true }) {
-                Text("Change start")
-            }
-            TextButton(onClick = { showWidgetSettings = true }) {
-                Text("Widget")
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .widthIn(max = 520.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                text = "RECOVERY COUNTER",
+                color = CortexAccent,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 4.sp,
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = counter.title,
+                color = CortexText,
+                fontSize = 30.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "Started $startedAt",
+                color = CortexMuted,
+                fontSize = 13.sp,
+            )
+            Spacer(Modifier.height(34.dp))
+            CounterDigits(breakdown)
+            Spacer(Modifier.height(22.dp))
+            SecondProgress(breakdown)
+            Spacer(Modifier.height(36.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(onClick = { showEdit = true }) {
+                    Text("Edit title")
+                }
+                TextButton(onClick = { showChangeStart = true }) {
+                    Text("Change start")
+                }
+                TextButton(onClick = { showWidgetSettings = true }) {
+                    Text("Widget")
+                }
             }
         }
+        TallySection(
+            targetDays = counter.targetDays,
+            elapsedDays = breakdown.days,
+            onClick = { showTarget = true },
+        )
     }
 
     if (showEdit) {
@@ -313,6 +342,220 @@ private fun ActiveCounter(
             onTextPositionChange = { onAction(CounterAction.SetTextPosition(it)) },
         )
     }
+
+    if (showTarget) {
+        SetTargetDialog(
+            initialTargetDays = counter.targetDays,
+            onDismiss = { showTarget = false },
+            onSave = {
+                onAction(CounterAction.SetTarget(it))
+                showTarget = false
+            },
+            onClear = {
+                onAction(CounterAction.SetTarget(null))
+                showTarget = false
+            },
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TallySection(
+    targetDays: Long?,
+    elapsedDays: Long,
+    onClick: () -> Unit,
+) {
+    if (targetDays == null) {
+        Text(
+            text = "SET A TARGET",
+            color = CortexMuted,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 3.sp,
+            modifier = Modifier
+                .clickable(onClick = onClick)
+                .padding(12.dp)
+                .semantics { contentDescription = "Set a target" },
+        )
+        return
+    }
+
+    val reached = elapsedDays.coerceIn(0L, targetDays)
+    // shortcut: render at most 60 groups (300 days); past that a text line takes over
+    val shownGroups = minOf((targetDays + 4) / 5, 60)
+    val description = if (reached >= targetDays) {
+        "Target reached: $targetDays days. Tap to change target."
+    } else {
+        "$reached of $targetDays days. Tap to change target."
+    }
+    val transition = rememberInfiniteTransition(label = "tallyGlow")
+    val pulse by transition.animateFloat(
+        initialValue = 0.45f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1760, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "tallyGlowAlpha",
+    )
+    // steady full glow once the target is reached
+    val glow = if (reached >= targetDays) 1f else pulse
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .widthIn(max = 520.dp)
+            .clickable(onClick = onClick)
+            .padding(8.dp)
+            .semantics(mergeDescendants = true) { contentDescription = description },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            repeat(shownGroups.toInt()) { group ->
+                val groupReached = (reached - group * 5L).coerceIn(0L, 5L).toInt()
+                TallyGroup(reached = groupReached, glow = glow)
+            }
+        }
+        if (targetDays > shownGroups * 5L) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "Day $reached of $targetDays",
+                color = CortexMuted,
+                fontSize = 12.sp,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TallyGroup(reached: Int, glow: Float) {
+    val strokeWidth = 2.dp
+    val spacing = 6.dp
+    val pad = 4.dp
+    val groupWidth = strokeWidth * 4 + spacing * 3
+    Canvas(
+        modifier = Modifier.size(
+            width = groupWidth + pad * 2,
+            height = 16.dp + pad * 2,
+        ),
+    ) {
+        val strokePx = strokeWidth.toPx()
+        val gapPx = spacing.toPx()
+        val padPx = pad.toPx()
+        val markHeight = size.height - 2 * padPx
+
+        // crisp stroke with two soft underlayers = fake neon glow, intensity breathes
+        fun drawGlowingMark(x: Float) {
+            drawRect(
+                color = CortexAccent.copy(alpha = 0.08f * glow),
+                topLeft = Offset(x - 2 * strokePx, padPx - 2 * strokePx),
+                size = Size(5 * strokePx, markHeight + 4 * strokePx),
+            )
+            drawRect(
+                color = CortexAccent.copy(alpha = 0.18f * glow),
+                topLeft = Offset(x - strokePx, padPx - strokePx),
+                size = Size(3 * strokePx, markHeight + 2 * strokePx),
+            )
+            drawRect(
+                color = CortexAccent,
+                topLeft = Offset(x, padPx),
+                size = Size(strokePx, markHeight),
+            )
+        }
+
+        repeat(4) { i ->
+            val x = padPx + i * (strokePx + gapPx)
+            if (i < reached) {
+                drawGlowingMark(x)
+            } else {
+                drawRect(
+                    color = CortexAccent.copy(alpha = 0.25f),
+                    topLeft = Offset(x, padPx),
+                    size = Size(strokePx, markHeight),
+                )
+            }
+        }
+        if (reached >= 5) {
+            val startX = padPx
+            val endX = size.width - padPx
+            val topY = padPx
+            val bottomY = size.height - padPx
+            drawLine(
+                color = CortexAccent.copy(alpha = 0.10f * glow),
+                start = Offset(startX - strokePx, bottomY + strokePx),
+                end = Offset(endX + strokePx, topY - strokePx),
+                strokeWidth = 5 * strokePx,
+            )
+            drawLine(
+                color = CortexAccent.copy(alpha = 0.22f * glow),
+                start = Offset(startX, bottomY),
+                end = Offset(endX, topY),
+                strokeWidth = 2 * strokePx,
+            )
+            drawLine(
+                color = CortexAccent,
+                start = Offset(startX, bottomY),
+                end = Offset(endX, topY),
+                strokeWidth = strokePx,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SetTargetDialog(
+    initialTargetDays: Long?,
+    onDismiss: () -> Unit,
+    onSave: (Long) -> Unit,
+    onClear: () -> Unit,
+) {
+    var days by rememberSaveable(initialTargetDays) {
+        mutableStateOf(initialTargetDays?.toString() ?: "")
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Set target") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    value = days,
+                    onValueChange = { days = it.filter(Char::isDigit).take(4) },
+                    label = { Text("Target in days") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    text = "e.g. 100 days",
+                    color = CortexMuted,
+                    fontSize = 12.sp,
+                )
+                if (initialTargetDays != null) {
+                    TextButton(onClick = onClear) {
+                        Text("Clear target", color = CortexMuted)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { days.toLongOrNull()?.let(onSave) },
+                enabled = (days.toLongOrNull() ?: 0L) > 0L,
+            ) {
+                Text("Save")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        },
+    )
 }
 
 @Composable

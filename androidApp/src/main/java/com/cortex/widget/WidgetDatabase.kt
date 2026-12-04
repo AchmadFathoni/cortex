@@ -13,5 +13,5 @@ fun getDatabase(context: Context): AppDatabase {
         context.applicationContext,
         AppDatabase::class.java,
         AppDatabase.DB_NAME,
-    ).build().also { dbInstance = it }
+    ).addMigrations(AppDatabase.MIGRATION_1_2).build().also { dbInstance = it }
 }
